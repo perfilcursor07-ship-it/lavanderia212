@@ -1,9 +1,10 @@
 {{--
-    Modal para criar um nível de acesso personalizado.
-    Uso: incluir no formulário de usuário e ter um <select id="nivel_acesso_id">.
+    Modal para criar e editar níveis de acesso.
+    Uso: incluir junto com usuarios.partials.campo-nivel-acesso; precisa de $niveisAcesso.
 --}}
 @php
     $modulosNivel = \App\Models\NivelAcesso::MODULOS;
+    $niveisModal = $niveisAcesso->mapWithKeys(fn ($n) => [$n->id => $n->paraModal()]);
 @endphp
 
 <div id="modalNivelAcesso" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="modalNivelAcessoTitulo">
@@ -15,7 +16,7 @@
             <div class="flex items-start justify-between px-6 py-4 border-b border-gray-200">
                 <div>
                     <h2 id="modalNivelAcessoTitulo" class="text-lg font-semibold text-gray-900">Novo nível de acesso</h2>
-                    <p class="text-sm text-gray-500">Escolha os módulos que esse nível vai acessar</p>
+                    <p id="modalNivelAcessoSubtitulo" class="text-sm text-gray-500">Escolha os módulos que esse nível vai acessar</p>
                 </div>
                 <button type="button" class="p-1 text-gray-400 hover:text-gray-600 rounded-lg" data-fechar-modal-nivel title="Fechar">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -32,7 +33,8 @@
                     <div>
                         <label for="nivel_nome" class="block text-sm font-medium text-gray-700 mb-2">Nome do nível *</label>
                         <input type="text" id="nivel_nome" maxlength="50" placeholder="Ex.: Recepção"
-                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:text-gray-500">
+                        <p id="nivelNomeFixo" class="mt-1 text-xs text-gray-500 hidden">Nível padrão do sistema: o nome não pode ser alterado.</p>
                     </div>
                     <div>
                         <label for="nivel_descricao" class="block text-sm font-medium text-gray-700 mb-2">Descrição</label>
@@ -79,6 +81,7 @@
                         @endforeach
                     </div>
                     <p class="mt-2 text-xs text-gray-500">Marcar o módulo libera a visualização. As opções abaixo de cada módulo liberam as ações dentro dele.</p>
+                    <p id="nivelAvisoEdicao" class="mt-2 text-xs text-amber-700 hidden">As mudanças valem para todos os usuários com esse nível. O menu deles passa a mostrar só os módulos marcados.</p>
                 </div>
             </div>
 
@@ -101,15 +104,26 @@
 <script>
 (function () {
     const modal = document.getElementById('modalNivelAcesso');
-    const abrir = document.getElementById('btnNovoNivelAcesso');
+    const btnNovo = document.getElementById('btnNovoNivelAcesso');
+    const btnEditar = document.getElementById('btnEditarNivelAcesso');
+    const aviso = document.getElementById('nivelAcessoAviso');
     const select = document.getElementById('nivel_acesso_id');
+    if (!modal || !btnNovo || !select) return;
+
     const erros = document.getElementById('nivelAcessoErros');
     const nome = document.getElementById('nivel_nome');
+    const nomeFixo = document.getElementById('nivelNomeFixo');
     const descricao = document.getElementById('nivel_descricao');
     const salvar = document.getElementById('nivelSalvar');
-    if (!modal || !abrir || !select) return;
-
+    const titulo = document.getElementById('modalNivelAcessoTitulo');
+    const subtitulo = document.getElementById('modalNivelAcessoSubtitulo');
+    const avisoEdicao = document.getElementById('nivelAvisoEdicao');
     const cards = modal.querySelectorAll('.nivel-modulo');
+
+    const niveis = @json($niveisModal);
+    const urlCriar = @json(route('usuarios.niveis-acesso.store'));
+    const urlEditar = @json(route('usuarios.niveis-acesso.update', '__ID__'));
+    let editandoId = null;
 
     function atualizarCard(card) {
         const ativo = card.querySelector('.nivel-modulo-toggle').checked;
@@ -129,6 +143,17 @@
         });
     }
 
+    function marcarPermissoes(lista) {
+        cards.forEach(function (card) {
+            const toggle = card.querySelector('.nivel-modulo-toggle');
+            const acoes = card.querySelectorAll('.nivel-acao');
+            // Módulo fica marcado se tiver "visualizar" ou qualquer ação
+            toggle.checked = lista.includes(toggle.value) || Array.from(acoes).some(function (a) { return lista.includes(a.value); });
+            atualizarCard(card);
+            acoes.forEach(function (a) { a.checked = toggle.checked && lista.includes(a.value); });
+        });
+    }
+
     function mostrarErros(lista) {
         erros.innerHTML = '';
         if (!lista.length) { erros.classList.add('hidden'); return; }
@@ -143,14 +168,28 @@
         erros.classList.remove('hidden');
     }
 
-    function abrirModal() {
-        nome.value = '';
-        descricao.value = '';
-        marcarTodos(false);
+    function atualizarBotaoEditar() {
+        if (!btnEditar) return;
+        const nivel = niveis[select.value];
+        btnEditar.disabled = !nivel || !nivel.editavel;
+        if (aviso) aviso.classList.toggle('hidden', !(nivel && !nivel.editavel));
+    }
+
+    function abrirModal(nivel) {
+        editandoId = nivel ? nivel.id : null;
+        titulo.textContent = nivel ? 'Editar nível: ' + nivel.nome : 'Novo nível de acesso';
+        subtitulo.textContent = nivel ? 'Ajuste os módulos que esse nível acessa' : 'Escolha os módulos que esse nível vai acessar';
+        salvar.textContent = nivel ? 'Salvar alterações' : 'Salvar nível';
+        nome.value = nivel ? nivel.nome : '';
+        nome.disabled = !!(nivel && nivel.nomeFixo);
+        nomeFixo.classList.toggle('hidden', !(nivel && nivel.nomeFixo));
+        descricao.value = nivel ? (nivel.descricao || '') : '';
+        avisoEdicao.classList.toggle('hidden', !nivel);
+        if (nivel) { marcarPermissoes(nivel.permissoes || []); } else { marcarTodos(false); }
         mostrarErros([]);
         modal.classList.remove('hidden');
         document.body.classList.add('overflow-hidden');
-        setTimeout(function () { nome.focus(); }, 50);
+        setTimeout(function () { (nome.disabled ? descricao : nome).focus(); }, 50);
     }
 
     function fecharModal() {
@@ -158,7 +197,25 @@
         document.body.classList.remove('overflow-hidden');
     }
 
-    abrir.addEventListener('click', abrirModal);
+    function inserirOpcao(nivel) {
+        const opcao = new Option(nivel.nome, nivel.id, true, true);
+        // Mantém a lista em ordem alfabética, depois de "Selecione um nível"
+        const depois = Array.from(select.options).find(function (o) {
+            return o.value && o.text.localeCompare(nivel.nome, 'pt-BR') > 0;
+        });
+        select.add(opcao, depois || null);
+    }
+
+    btnNovo.addEventListener('click', function () { abrirModal(null); });
+    if (btnEditar) {
+        btnEditar.addEventListener('click', function () {
+            const nivel = niveis[select.value];
+            if (nivel && nivel.editavel) abrirModal(nivel);
+        });
+    }
+    select.addEventListener('change', atualizarBotaoEditar);
+    atualizarBotaoEditar();
+
     modal.querySelectorAll('[data-fechar-modal-nivel]').forEach(function (el) {
         el.addEventListener('click', fecharModal);
     });
@@ -170,9 +227,11 @@
     });
     document.getElementById('nivelMarcarTodos').addEventListener('click', function () { marcarTodos(true); });
     document.getElementById('nivelDesmarcarTodos').addEventListener('click', function () { marcarTodos(false); });
-    // Enter no nome salva, sem enviar o formulário de usuário
-    nome.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); salvar.click(); }
+    // Enter nos campos salva, sem enviar o formulário de usuário
+    [nome, descricao].forEach(function (campo) {
+        campo.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); salvar.click(); }
+        });
     });
 
     salvar.addEventListener('click', async function () {
@@ -184,11 +243,13 @@
         if (!permissoes.length) locais.push('Selecione pelo menos um módulo.');
         if (locais.length) { mostrarErros(locais); return; }
 
+        const editando = editandoId !== null;
+        const textoBotao = salvar.textContent;
         salvar.disabled = true;
         salvar.textContent = 'Salvando...';
         try {
-            const resposta = await fetch(@json(route('usuarios.niveis-acesso.store')), {
-                method: 'POST',
+            const resposta = await fetch(editando ? urlEditar.replace('__ID__', editandoId) : urlCriar, {
+                method: editando ? 'PUT' : 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
@@ -204,12 +265,13 @@
                 return;
             }
 
-            const opcao = new Option(dados.nivel.nome, dados.nivel.id, true, true);
-            // Mantém a lista em ordem alfabética, depois de "Selecione um nível"
-            const depois = Array.from(select.options).find(function (o) {
-                return o.value && o.text.localeCompare(dados.nivel.nome, 'pt-BR') > 0;
-            });
-            select.add(opcao, depois || null);
+            niveis[dados.nivel.id] = dados.nivel;
+            if (editando) {
+                const opcao = select.querySelector('option[value="' + dados.nivel.id + '"]');
+                if (opcao) opcao.text = dados.nivel.nome;
+            } else {
+                inserirOpcao(dados.nivel);
+            }
             select.value = String(dados.nivel.id);
             select.dispatchEvent(new Event('change'));
             fecharModal();
@@ -217,7 +279,7 @@
             mostrarErros(['Erro de conexão. Tente novamente.']);
         } finally {
             salvar.disabled = false;
-            salvar.textContent = 'Salvar nível';
+            salvar.textContent = textoBotao;
         }
     });
 })();

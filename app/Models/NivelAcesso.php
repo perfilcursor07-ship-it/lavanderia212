@@ -106,6 +106,42 @@ class NivelAcesso extends Model
     ];
 
     /**
+     * Nível com acesso total: não pode ser editado pela tela.
+     */
+    public const ADMINISTRADOR = 'Administrador';
+
+    /**
+     * Níveis cujo nome é usado no código (menu, layout do motorista, listas de motoristas).
+     * As permissões deles podem ser editadas, o nome não.
+     */
+    public const NIVEIS_SISTEMA = ['Administrador', 'Gestor', 'Operador', 'Motorista', 'Pesagem', 'Empacotamento', 'Visualizador'];
+
+    public function ehAdministrador(): bool
+    {
+        return $this->nome === self::ADMINISTRADOR;
+    }
+
+    public function ehDoSistema(): bool
+    {
+        return in_array($this->nome, self::NIVEIS_SISTEMA, true);
+    }
+
+    /**
+     * Dados do nível usados pelo modal de níveis de acesso.
+     */
+    public function paraModal(): array
+    {
+        return [
+            'id' => $this->id,
+            'nome' => $this->nome,
+            'descricao' => $this->descricao,
+            'permissoes' => array_values($this->permissoes ?? []),
+            'editavel' => !$this->ehAdministrador(),
+            'nomeFixo' => $this->ehDoSistema(),
+        ];
+    }
+
+    /**
      * Lista plana de todas as permissões válidas (ex.: "coletas.criar").
      */
     public static function permissoesDisponiveis(): array

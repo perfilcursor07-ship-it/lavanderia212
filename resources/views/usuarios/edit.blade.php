@@ -130,23 +130,7 @@
 
                     <!-- Nível de Acesso -->
                     <div>
-                        <label for="nivel_acesso_id" class="block text-sm font-medium text-gray-700 mb-2">
-                            Nível de Acesso *
-                        </label>
-                        <select id="nivel_acesso_id" 
-                                name="nivel_acesso_id" 
-                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent @error('nivel_acesso_id') border-red-500 @enderror"
-                                required>
-                            <option value="">Selecione um nível</option>
-                            @foreach($niveisAcesso as $nivel)
-                                <option value="{{ $nivel->id }}" {{ old('nivel_acesso_id', $usuario->nivel_acesso_id) == $nivel->id ? 'selected' : '' }}>
-                                    {{ $nivel->nome }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('nivel_acesso_id')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
+                        @include('usuarios.partials.campo-nivel-acesso', ['selecionado' => old('nivel_acesso_id', $usuario->nivel_acesso_id)])
                     </div>
 
                     <!-- Status -->
@@ -202,6 +186,8 @@
         </form>
     </div>
 </div>
+
+@include('usuarios.partials.modal-nivel-acesso')
 
 @push('scripts')
 <script>

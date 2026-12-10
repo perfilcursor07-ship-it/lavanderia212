@@ -202,6 +202,7 @@ Route::middleware(['auth', 'ensure.redirects'])->group(function () {
         Route::get('/cadastro', [UsuarioController::class, 'create'])->middleware(['nivel.acesso:usuarios.criar'])->name('create');
         Route::post('/cadastro', [UsuarioController::class, 'store'])->middleware(['nivel.acesso:usuarios.criar'])->name('store');
         Route::post('/niveis-acesso', [App\Http\Controllers\NivelAcessoController::class, 'store'])->middleware(['nivel.acesso:usuarios.criar'])->name('niveis-acesso.store');
+        Route::put('/niveis-acesso/{id}', [App\Http\Controllers\NivelAcessoController::class, 'update'])->middleware(['nivel.acesso:usuarios.editar'])->name('niveis-acesso.update');
         Route::get('/{id}', [UsuarioController::class, 'show'])->name('show');
         Route::get('/{id}/editar', [UsuarioController::class, 'edit'])->middleware(['nivel.acesso:usuarios.editar'])->name('edit');
         Route::put('/{id}', [UsuarioController::class, 'update'])->middleware(['nivel.acesso:usuarios.editar'])->name('update');
