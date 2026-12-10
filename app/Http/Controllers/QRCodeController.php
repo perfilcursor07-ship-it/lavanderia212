@@ -14,15 +14,30 @@ class QRCodeController extends Controller
      */
     public function rastrear($codigo)
     {
+        // Tentar encontrar como empacotamento
         $empacotamento = Empacotamento::where('codigo_qr', $codigo)
-                                    ->with(['coleta.estabelecimento', 'usuario'])
+                                    ->with(['coleta.estabelecimento', 'pecasIndividuais.tipo', 'status', 'entrega', 'usuarioEmpacotamento'])
                                     ->first();
 
-        if (!$empacotamento) {
-            return view('qrcodes.nao-encontrado', compact('codigo'));
+        if ($empacotamento) {
+            return view('qrcodes.rastrear', compact('empacotamento'));
         }
 
-        return view('qrcodes.rastrear', compact('empacotamento'));
+        // Tentar encontrar como peça individual
+        $empacotamentoPeca = EmpacotamentoPeca::where('codigo_qr', $codigo)
+                                           ->with([
+                                               'empacotamento.coleta.estabelecimento',
+                                               'empacotamento.usuarioEmpacotamento',
+                                               'empacotamento.status',
+                                               'tipo'
+                                           ])
+                                           ->first();
+
+        if ($empacotamentoPeca) {
+            return view('qrcodes.rastrear-peca', compact('empacotamentoPeca'));
+        }
+
+        return view('qrcodes.nao-encontrado', compact('codigo'));
     }
 
     /**

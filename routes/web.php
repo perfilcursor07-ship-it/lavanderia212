@@ -228,6 +228,7 @@ Route::middleware(['auth', 'ensure.redirects'])->group(function () {
         Route::post('/confirmar-saida-peca', [EntregaController::class, 'confirmarSaidaPeca'])->name('confirmar-saida-peca');
         Route::post('/confirmar-entrega', [EntregaController::class, 'confirmarEntrega'])->name('confirmar-entrega');
         Route::post('/confirmar-entrega-peca', [EntregaController::class, 'confirmarEntregaPeca'])->name('confirmar-entrega-peca');
+        Route::post('/confirmar-entrega-selecionadas', [EntregaController::class, 'confirmarEntregaSelecionadas'])->name('confirmar-entrega-selecionadas');
     });
     
 });

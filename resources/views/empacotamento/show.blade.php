@@ -141,7 +141,7 @@
                                     </div>
                                 @endforeach
                             </div>
-                            <div class="mt-4">
+                            <div class="mt-4 flex space-x-3">
                                 <a href="{{ route('empacotamento.edit', $empacotamento->id) }}" 
                                    class="inline-flex items-center px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium rounded-lg transition-colors duration-200">
                                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -149,6 +149,20 @@
                                     </svg>
                                     Continuar Empacotamento
                                 </a>
+                                <form method="POST" action="{{ route('empacotamento.update', $empacotamento->id) }}" 
+                                      onsubmit="return confirm('Tem certeza que deseja finalizar o empacotamento com peças faltando? Esta ação marcará como Pronto para Motorista.');">
+                                    @csrf
+                                    @method('PUT')
+                                    <input type="hidden" name="data_empacotamento" value="{{ $empacotamento->data_empacotamento->format('Y-m-d\TH:i') }}">
+                                    <input type="hidden" name="forcar_finalizacao" value="1">
+                                    <button type="submit" 
+                                            class="inline-flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors duration-200">
+                                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                                        </svg>
+                                        Finalizar mesmo assim
+                                    </button>
+                                </form>
                             </div>
                         </div>
                     @endif
@@ -241,15 +255,34 @@
                                 </tr>
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-200">
+                                @php
+                                    // Calcular peças faltando por tipo para colorir
+                                    $pecasFaltandoPorTipo = [];
+                                    if ($empacotamento->estaEmAberto()) {
+                                        $faltando = $empacotamento->getPecasFaltandoEmpacotar();
+                                        foreach ($faltando as $f) {
+                                            $pecasFaltandoPorTipo[$f['tipo']->id] = $f['quantidade_faltando'];
+                                        }
+                                    }
+                                @endphp
                                 @foreach($empacotamento->pecasIndividuais as $peca)
-                                    <tr class="hover:bg-blue-50 transition-colors duration-200">
+                                    @php
+                                        $tipoId = $peca->tipo_id;
+                                        $temFaltando = isset($pecasFaltandoPorTipo[$tipoId]) && $pecasFaltandoPorTipo[$tipoId] > 0;
+                                        $corLinha = $temFaltando ? 'bg-red-50 hover:bg-red-100' : 'bg-green-50 hover:bg-green-100';
+                                        $corBolinha = $temFaltando ? 'bg-red-500' : 'bg-green-500';
+                                    @endphp
+                                    <tr class="{{ $corLinha }} transition-colors duration-200">
                                         <td class="px-6 py-4 whitespace-nowrap">
                                             <div class="flex items-center">
-                                                <div class="w-3 h-3 bg-purple-500 rounded-full mr-3"></div>
+                                                <div class="w-3 h-3 {{ $corBolinha }} rounded-full mr-3"></div>
                                                 <div>
                                                     <div class="text-sm font-medium text-gray-900">{{ $peca->tipo ? $peca->tipo->nome : 'Tipo não definido' }}</div>
                                                     @if($peca->observacoes)
                                                         <div class="text-xs text-gray-500">{{ Str::limit($peca->observacoes, 30) }}</div>
+                                                    @endif
+                                                    @if($temFaltando)
+                                                        <div class="text-xs text-red-600 font-medium">⚠ Faltam {{ $pecasFaltandoPorTipo[$tipoId] }} peça(s)</div>
                                                     @endif
                                                 </div>
                                             </div>

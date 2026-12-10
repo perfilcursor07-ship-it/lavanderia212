@@ -11,9 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('coletas', function (Blueprint $table) {
-            $table->decimal('valor_total', 10, 2)->default(0)->after('peso_total');
-        });
+        if (!Schema::hasColumn('coletas', 'valor_total')) {
+            Schema::table('coletas', function (Blueprint $table) {
+                $table->decimal('valor_total', 10, 2)->default(0)->after('peso_total');
+            });
+        }
     }
 
     /**

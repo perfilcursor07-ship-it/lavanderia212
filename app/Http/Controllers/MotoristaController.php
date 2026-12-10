@@ -85,11 +85,21 @@ class MotoristaController extends Controller
             })
             ->orderBy('created_at', 'desc')
             ->get();
+
+        // Buscar peças entregues individualmente hoje (entregas parciais)
+        $pecasEntreguesHoje = \App\Models\EmpacotamentoPeca::with([
+                'empacotamento.coleta.estabelecimento',
+                'tipo'
+            ])
+            ->where('status_saida', 'entregue')
+            ->whereDate('data_entrega', Carbon::today())
+            ->orderBy('data_entrega', 'desc')
+            ->get();
         
         return view('motorista.dashboard', compact(
             'prontos', 'emTransito', 'entreguesHoje', 'total',
             'empacotamentosProntos', 'empacotamentosTransito', 'empacotamentosEntregues',
-            'totalSacolasProntas', 'totalSacolasTransito'
+            'totalSacolasProntas', 'totalSacolasTransito', 'pecasEntreguesHoje'
         ));
     }
     

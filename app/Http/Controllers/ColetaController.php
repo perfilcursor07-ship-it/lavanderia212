@@ -244,23 +244,48 @@ class ColetaController extends Controller
             // Remover peças existentes se houver
             $coleta->pecas()->delete();
 
-            // Criar peças da coleta
+            // Agrupar peças por tipo_id para somar duplicadas
+            $pecasAgrupadas = [];
             foreach ($request->pecas as $pecaData) {
-                // Definir valores baseados no modo de coleta
-                $quantidade = $pecaData['modo_coleta'] === 'quantidade' ? $pecaData['quantidade'] : 0;
-                $peso = $pecaData['modo_coleta'] === 'peso' ? $pecaData['peso'] : 0;
+                $quantidade = $pecaData['modo_coleta'] === 'quantidade' ? intval($pecaData['quantidade']) : 0;
+                $peso = $pecaData['modo_coleta'] === 'peso' ? floatval($pecaData['peso']) : 0;
 
                 // Se for coleta por peso, usar o tipo especial "Peso"
                 $tipoId = $pecaData['modo_coleta'] === 'peso'
                     ? \App\Models\Tipo::getTipoPeso()->id
                     : $pecaData['tipo_id'];
 
+                $key = $tipoId . '_' . $pecaData['modo_coleta'];
+
+                if (isset($pecasAgrupadas[$key])) {
+                    // Somar quantidade e peso se o mesmo tipo já existe
+                    $pecasAgrupadas[$key]['quantidade'] += $quantidade;
+                    $pecasAgrupadas[$key]['peso'] += $peso;
+                    // Concatenar observações se houver
+                    if (!empty($pecaData['observacoes'])) {
+                        $pecasAgrupadas[$key]['observacoes'] = trim(
+                            ($pecasAgrupadas[$key]['observacoes'] ?? '') . ' | ' . $pecaData['observacoes'],
+                            ' | '
+                        );
+                    }
+                } else {
+                    $pecasAgrupadas[$key] = [
+                        'tipo_id' => $tipoId,
+                        'quantidade' => $quantidade,
+                        'peso' => $peso,
+                        'observacoes' => $pecaData['observacoes'] ?? null,
+                    ];
+                }
+            }
+
+            // Criar peças da coleta (já agrupadas)
+            foreach ($pecasAgrupadas as $pecaData) {
                 ColetaPeca::create([
                     'coleta_id' => $coleta->id,
-                    'tipo_id' => $tipoId,
-                    'quantidade' => $quantidade,
-                    'peso' => $peso,
-                    'observacoes' => $pecaData['observacoes'] ?? null,
+                    'tipo_id' => $pecaData['tipo_id'],
+                    'quantidade' => $pecaData['quantidade'],
+                    'peso' => $pecaData['peso'],
+                    'observacoes' => $pecaData['observacoes'],
                 ]);
             }
 

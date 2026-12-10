@@ -527,4 +527,96 @@ class EntregaController extends Controller
             ]);
         }
     }
+
+    /**
+     * Confirmar entrega de peças selecionadas (não todas de uma vez)
+     */
+    public function confirmarEntregaSelecionadas(Request $request)
+    {
+        $request->validate([
+            'empacotamento_id' => 'required|exists:empacotamento,id',
+            'pecas_ids' => 'required|array|min:1',
+            'pecas_ids.*' => 'exists:empacotamento_pecas,id',
+            'nome_recebedor' => 'required|string|max:255',
+            'assinatura' => 'nullable|string',
+            'observacoes' => 'nullable|string|max:1000'
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $empacotamento = Empacotamento::findOrFail($request->empacotamento_id);
+
+            // Salvar assinatura se fornecida
+            $caminhoAssinatura = null;
+            if ($request->assinatura) {
+                $assinaturaData = base64_decode(preg_replace('#^data:image/\w+;base64,#i', '', $request->assinatura));
+                $nomeArquivo = 'assinatura_' . $empacotamento->id . '_' . time() . '.png';
+                $caminhoAssinatura = 'assinaturas/' . $nomeArquivo;
+                \Storage::disk('public')->put($caminhoAssinatura, $assinaturaData);
+            }
+
+            // Atualizar apenas as peças selecionadas
+            EmpacotamentoPeca::whereIn('id', $request->pecas_ids)
+                ->where('empacotamento_id', $empacotamento->id)
+                ->where('status_saida', 'em_transito')
+                ->update([
+                    'status_saida' => 'entregue',
+                    'data_entrega' => now(),
+                    'motorista_entrega_id' => Auth::id(),
+                    'nome_recebedor' => $request->nome_recebedor,
+                    'assinatura_recebedor' => $caminhoAssinatura,
+                    'observacoes' => $request->observacoes
+                ]);
+
+            // Verificar se todas as peças foram entregues
+            $pecasPendentes = EmpacotamentoPeca::where('empacotamento_id', $empacotamento->id)
+                ->where('status_saida', 'em_transito')
+                ->whereNull('data_entrega')
+                ->count();
+
+            if ($pecasPendentes === 0) {
+                // Todas entregues - finalizar
+                $statusConfirmado = Status::where('nome', 'Confirmado pelo Cliente')->first()
+                    ?? Status::where('nome', 'Entregue')->first();
+
+                if ($statusConfirmado) {
+                    $empacotamento->update(['status_id' => $statusConfirmado->id]);
+                    
+                    $entrega = $empacotamento->entrega;
+                    if ($entrega) {
+                        $entrega->update([
+                            'status_id' => $statusConfirmado->id,
+                            'data_entrega' => now(),
+                            'data_confirmacao_recebimento' => now(),
+                            'motorista_entrega_id' => Auth::id(),
+                            'nome_recebedor' => $request->nome_recebedor,
+                            'assinatura_recebedor' => $caminhoAssinatura,
+                            'assinatura_cliente' => $caminhoAssinatura,
+                            'observacoes_entrega' => $request->observacoes
+                        ]);
+                    }
+                }
+
+                $mensagem = '✅ Todas as peças foram entregues! Entrega finalizada.';
+            } else {
+                $totalEntregues = count($request->pecas_ids);
+                $mensagem = "✅ {$totalEntregues} peça(s) entregue(s). Ainda restam {$pecasPendentes} peça(s) em trânsito.";
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => $mensagem,
+                'pecas_pendentes' => $pecasPendentes
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json([
+                'success' => false,
+                'message' => 'Erro ao confirmar entrega: ' . $e->getMessage()
+            ]);
+        }
+    }
 }

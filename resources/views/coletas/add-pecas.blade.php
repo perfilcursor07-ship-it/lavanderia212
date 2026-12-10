@@ -2,6 +2,11 @@
 
 @section('title', 'Adicionar Itens - Sistema de Gestão de Lavanderia')
 
+@php
+    // Não forçar modo de coleta - deixar o usuário escolher
+    $estabelecimentoPorPeso = false;
+@endphp
+
 @push('styles')
 <style>
     html {
@@ -123,13 +128,13 @@
                 </div>
                 
                 <!-- Modo de Coleta -->
-                <div class="mb-4">
+                <div class="mb-4 {{ $estabelecimentoPorPeso ? 'hidden' : '' }}">
                     <label class="block text-sm font-medium text-gray-700 mb-2">Modo de Coleta *</label>
                     <div class="flex space-x-4">
                         @php
                             $currentIndex = $coleta->pecas->count() > 0 ? $index : 0;
                             $currentPeca = $coleta->pecas->count() > 0 ? $peca : null;
-                            $modoColeta = $currentPeca ? ($currentPeca->quantidade > 0 ? 'quantidade' : 'peso') : 'quantidade';
+                            $modoColeta = $estabelecimentoPorPeso ? 'peso' : ($currentPeca ? ($currentPeca->quantidade > 0 ? 'quantidade' : 'peso') : 'quantidade');
                         @endphp
                         <label class="flex items-center">
                             <input type="radio"
@@ -358,6 +363,8 @@
 
 @push('scripts')
 <script>
+const estabelecimentoPorPeso = {{ $estabelecimentoPorPeso ? 'true' : 'false' }};
+
 document.addEventListener('DOMContentLoaded', function() {
     let pecaCount = 1;
     
@@ -416,7 +423,12 @@ document.addEventListener('DOMContentLoaded', function() {
             } else if (input.tagName === 'SELECT') {
                 input.selectedIndex = 0;
             } else if (input.type === 'radio') {
-                input.checked = input.value === 'quantidade'; // Padrão: quantidade
+                // Se estabelecimento é por peso, selecionar peso por padrão
+                if (estabelecimentoPorPeso) {
+                    input.checked = input.value === 'peso';
+                } else {
+                    input.checked = input.value === 'quantidade';
+                }
             }
         });
 
@@ -426,7 +438,15 @@ document.addEventListener('DOMContentLoaded', function() {
             input.name = input.name.replace('pecas[0]', `pecas[${index}]`);
         });
 
-        // Configurar modo padrão (quantidade)
+        // Esconder seleção de modo se estabelecimento é por peso
+        if (estabelecimentoPorPeso) {
+            const modoDiv = template.querySelector('.mb-4');
+            if (modoDiv && modoDiv.querySelector('.modo-coleta-radio')) {
+                modoDiv.classList.add('hidden');
+            }
+        }
+
+        // Configurar modo padrão
         toggleModoColeta(template);
 
         container.appendChild(template);

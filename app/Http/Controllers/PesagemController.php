@@ -190,42 +190,65 @@ class PesagemController extends Controller
     {
         $request->validate([
             'coleta_id' => 'required|exists:coletas,id',
-            'peso' => 'required|numeric|min:0.01|max:999.99',
-            'quantidade' => 'required|integer|min:1|max:999',
-            'data_pesagem' => 'required|date|before_or_equal:now',
+            'data_pesagem' => 'required|date',
             'local_pesagem' => 'nullable|string|max:255',
             'observacoes_gerais' => 'nullable|string|max:1000',
             'status' => 'nullable|in:rascunho,concluida',
         ], [
             'coleta_id.required' => 'Coleta é obrigatória.',
-            'peso.required' => 'Peso é obrigatório.',
-            'peso.numeric' => 'Peso deve ser um número.',
-            'peso.min' => 'Peso deve ser maior que 0.',
-            'quantidade.required' => 'Quantidade é obrigatória.',
-            'quantidade.integer' => 'Quantidade deve ser um número inteiro.',
-            'quantidade.min' => 'Quantidade deve ser pelo menos 1.',
             'data_pesagem.required' => 'Data da pesagem é obrigatória.',
-            'data_pesagem.before_or_equal' => 'Data da pesagem não pode ser futura.',
         ]);
+
+        // Aceitar tanto o formato antigo (peso/quantidade direto) quanto o novo (array pesagens[])
+        $pesagensData = $request->input('pesagens', []);
+        
+        // Se não veio array de pesagens, usar campos simples (compatibilidade)
+        if (empty($pesagensData)) {
+            $peso = floatval($request->input('peso', 0));
+            $quantidade = intval($request->input('quantidade', 0));
+            
+            if ($peso <= 0) {
+                return redirect()->back()->withInput()->with('error', 'Informe pelo menos uma pesagem com peso válido.');
+            }
+            
+            $pesagensData = [['peso' => $peso, 'quantidade' => $quantidade ?: 1, 'observacao' => null]];
+        }
+
+        // Filtrar pesagens vazias
+        $pesagensData = array_filter($pesagensData, function($p) {
+            return isset($p['peso']) && floatval($p['peso']) > 0;
+        });
+
+        if (empty($pesagensData)) {
+            return redirect()->back()->withInput()->with('error', 'Informe pelo menos uma pesagem com peso válido.');
+        }
 
         DB::beginTransaction();
         try {
-            $pesagem = Pesagem::create([
-                'coleta_id' => $request->coleta_id,
-                'usuario_id' => Auth::id(),
-                'tipo_id' => null, // Pesagem geral, sem tipo específico
-                'peso' => $request->peso,
-                'quantidade' => $request->quantidade,
-                'data_pesagem' => $request->data_pesagem,
-                'local_pesagem' => $request->local_pesagem,
-                'observacoes' => $request->observacoes_gerais,
-                'status' => $request->status ?? Pesagem::STATUS_CONCLUIDA, // Status do formulário ou concluída por padrão
-            ]);
+            $status = $request->status ?? Pesagem::STATUS_CONCLUIDA;
+            
+            foreach ($pesagensData as $dados) {
+                $peso = floatval($dados['peso']);
+                $quantidade = intval($dados['quantidade'] ?? 1);
+                $observacao = $dados['observacao'] ?? $request->observacoes_gerais;
+                
+                Pesagem::create([
+                    'coleta_id' => $request->coleta_id,
+                    'usuario_id' => Auth::id(),
+                    'tipo_id' => null,
+                    'peso' => $peso,
+                    'quantidade' => $quantidade,
+                    'data_pesagem' => $request->data_pesagem,
+                    'local_pesagem' => $request->local_pesagem,
+                    'observacoes' => $observacao,
+                    'status' => $status,
+                ]);
+            }
 
             DB::commit();
 
             return redirect()->route('pesagem.index')
-                           ->with('success', 'Pesagem registrada com sucesso!');
+                           ->with('success', 'Pesagem registrada com sucesso! (' . count($pesagensData) . ' pesagem(ns))');
 
         } catch (\Exception $e) {
             DB::rollback();
@@ -256,22 +279,17 @@ class PesagemController extends Controller
             'pecas.*.quantidade_pesagem.required' => 'Quantidade da pesagem é obrigatória.',
         ]);
 
-        // Verificar se a coleta já possui pesagem
         $coleta = Coleta::with('pecas')->findOrFail($request->coleta_id);
-        if ($coleta->possuiPesagem()) {
-            return redirect()->back()
-                           ->withInput()
-                           ->with('error', 'Esta coleta já possui pesagem cadastrada.');
-        }
 
         DB::beginTransaction();
         try {
+            $status = $request->status ?? Pesagem::STATUS_CONCLUIDA;
 
             // Criar pesagens para cada peça
             foreach ($request->pecas as $pecaId => $dadosPesagem) {
                 $coletaPeca = $coleta->pecas->find($pecaId);
 
-                if ($coletaPeca) {
+                if ($coletaPeca && floatval($dadosPesagem['peso_pesagem']) > 0) {
                     Pesagem::create([
                         'coleta_id' => $request->coleta_id,
                         'usuario_id' => Auth::id(),
@@ -281,7 +299,7 @@ class PesagemController extends Controller
                         'data_pesagem' => $request->data_pesagem,
                         'local_pesagem' => $request->local_pesagem,
                         'observacoes' => $request->observacoes_gerais,
-                        'status' => $request->status ?? Pesagem::STATUS_CONCLUIDA, // Status do formulário ou concluída por padrão
+                        'status' => $status,
                     ]);
                 }
             }

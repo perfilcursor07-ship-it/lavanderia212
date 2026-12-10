@@ -166,7 +166,7 @@
                 </button>
                 <button onclick="showMainTab('entregues')" id="tab-entregues"
                         class="main-tab-button py-3 px-4 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">
-                    ✅ Entregues ({{ $entreguesHoje }})
+                    ✅ Entregues ({{ $entreguesHoje + ($pecasEntreguesHoje->count() ?? 0) }})
                 </button>
             </nav>
         </div>
@@ -318,21 +318,28 @@
                             <!-- Sacolas (Peças Individuais) -->
                             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mb-3">
                                 @foreach($empacotamento->pecasIndividuais as $peca)
-                                    <div class="bg-white border border-yellow-200 rounded-lg p-3">
+                                    <div class="bg-white border border-yellow-200 rounded-lg p-3 peca-entrega-item" data-peca-id="{{ $peca->id }}" data-empacotamento-id="{{ $empacotamento->id }}">
                                         <div class="flex items-start justify-between mb-2">
-                                            <div class="flex-1">
-                                                <h5 class="font-semibold text-sm text-gray-900">
-                                                    🏷️ {{ $peca->tipo->nome }}
-                                                </h5>
-                                                <p class="text-xs text-gray-500 mb-1">{{ $peca->tipo->categoria }}</p>
-                                                <p class="text-xs text-gray-600">
-                                                    <span class="font-medium">Qtd:</span> {{ $peca->quantidade }} peça{{ $peca->quantidade > 1 ? 's' : '' }}
-                                                </p>
-                                                @if($peca->peso > 0)
+                                            <div class="flex items-start space-x-2 flex-1">
+                                                <input type="checkbox" 
+                                                       class="peca-checkbox mt-1 w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500"
+                                                       data-peca-id="{{ $peca->id }}"
+                                                       data-empacotamento-id="{{ $empacotamento->id }}"
+                                                       onchange="atualizarSelecaoEntrega({{ $empacotamento->id }})">
+                                                <div>
+                                                    <h5 class="font-semibold text-sm text-gray-900">
+                                                        🏷️ {{ $peca->tipo->nome }}
+                                                    </h5>
+                                                    <p class="text-xs text-gray-500 mb-1">{{ $peca->tipo->categoria }}</p>
                                                     <p class="text-xs text-gray-600">
-                                                        <span class="font-medium">Peso:</span> {{ number_format($peca->peso, 3, ',', '.') }} kg
+                                                        <span class="font-medium">Qtd:</span> {{ $peca->quantidade }} peça{{ $peca->quantidade > 1 ? 's' : '' }}
                                                     </p>
-                                                @endif
+                                                    @if($peca->peso > 0)
+                                                        <p class="text-xs text-gray-600">
+                                                            <span class="font-medium">Peso:</span> {{ number_format($peca->peso, 3, ',', '.') }} kg
+                                                        </p>
+                                                    @endif
+                                                </div>
                                             </div>
                                         </div>
                                         
@@ -352,11 +359,30 @@
                                 @endforeach
                             </div>
 
-                            <!-- Ação para confirmar entrega do empacotamento completo -->
-                            <div class="mt-3 pt-3 border-t border-yellow-300">
+                            <!-- Ações de entrega -->
+                            <div class="mt-3 pt-3 border-t border-yellow-300 space-y-2">
+                                <!-- Selecionar todas -->
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="flex items-center space-x-2 cursor-pointer">
+                                        <input type="checkbox" 
+                                               class="selecionar-todas-pecas w-4 h-4 text-green-600 border-gray-300 rounded"
+                                               onchange="selecionarTodasPecas({{ $empacotamento->id }}, this.checked)">
+                                        <span class="text-sm text-gray-700">Selecionar todas</span>
+                                    </label>
+                                    <span class="text-xs text-gray-500" id="contador-selecionadas-{{ $empacotamento->id }}">0 de {{ $empacotamento->pecasIndividuais->count() }} selecionadas</span>
+                                </div>
+                                
+                                <!-- Botão entregar selecionadas -->
+                                <button onclick="abrirModalEntregaSelecionadas({{ $empacotamento->id }}, '{{ $empacotamento->codigo_qr }}')"
+                                        id="btn-entregar-selecionadas-{{ $empacotamento->id }}"
+                                        class="w-full px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors hidden">
+                                    📋 Entregar Selecionadas (<span id="total-selecionadas-{{ $empacotamento->id }}">0</span> sacolas)
+                                </button>
+                                
+                                <!-- Botão entregar todas -->
                                 <button onclick="abrirModalEntrega({{ $empacotamento->id }}, '{{ $empacotamento->codigo_qr }}')"
                                         class="w-full px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700 transition-colors">
-                                    ✅ Confirmar Entrega Completa (Todas as Sacolas)
+                                    ✅ Entregar Todas ({{ $empacotamento->pecasIndividuais->count() }} sacolas)
                                 </button>
                             </div>
                         </div>
@@ -484,10 +510,46 @@
                 @empty
                     <div class="text-center py-12">
                         <div class="text-gray-400 text-6xl mb-4">📋</div>
-                        <p class="text-gray-500 text-lg">Nenhuma entrega realizada hoje</p>
+                        <p class="text-gray-500 text-lg">Nenhuma entrega completa realizada hoje</p>
                         <p class="text-gray-400 text-sm">As entregas aparecerão aqui após serem confirmadas</p>
                     </div>
                 @endforelse
+
+                <!-- Peças entregues individualmente hoje -->
+                @if(isset($pecasEntreguesHoje) && $pecasEntreguesHoje->count() > 0)
+                    <div class="mt-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-2">📦 Sacolas Entregues Hoje ({{ $pecasEntreguesHoje->count() }})</h3>
+                        <p class="text-gray-600 text-sm mb-3">Sacolas entregues individualmente</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                            @foreach($pecasEntreguesHoje as $peca)
+                                <div class="bg-green-50 border border-green-200 rounded-lg p-3">
+                                    <div class="flex items-start justify-between mb-1">
+                                        <div>
+                                            <h5 class="font-semibold text-sm text-gray-900">✅ {{ $peca->tipo->nome ?? 'N/A' }}</h5>
+                                            <p class="text-xs text-gray-500">{{ $peca->tipo->categoria ?? '' }}</p>
+                                        </div>
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                            Entregue
+                                        </span>
+                                    </div>
+                                    <p class="text-xs text-gray-600">
+                                        <span class="font-medium">Qtd:</span> {{ $peca->quantidade }} •
+                                        <span class="font-medium">QR:</span> <span class="font-mono">{{ $peca->codigo_qr }}</span>
+                                    </p>
+                                    <p class="text-xs text-gray-500 mt-1">
+                                        🏢 {{ $peca->empacotamento->coleta->estabelecimento->razao_social ?? 'N/A' }}
+                                    </p>
+                                    <p class="text-xs text-gray-500">
+                                        🕐 {{ $peca->data_entrega->format('H:i') }}
+                                        @if($peca->nome_recebedor)
+                                            • 👤 {{ $peca->nome_recebedor }}
+                                        @endif
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
     </div>
@@ -863,8 +925,76 @@ function abrirModalEntrega(empacotamentoId, codigo) {
     document.getElementById('empacotamentoId').value = empacotamentoId;
     document.getElementById('codigoEntrega').textContent = codigo;
     document.getElementById('nomeRecebedor').value = '';
+    // Limpar modo de entrega (todas)
+    window.modoEntrega = 'todas';
+    window.pecasSelecionadasIds = [];
     limparAssinatura();
     document.getElementById('modalEntrega').classList.remove('hidden');
+}
+
+function abrirModalEntregaSelecionadas(empacotamentoId, codigo) {
+    // Coletar IDs das peças selecionadas
+    const checkboxes = document.querySelectorAll(`.peca-checkbox[data-empacotamento-id="${empacotamentoId}"]:checked`);
+    const pecasIds = Array.from(checkboxes).map(cb => cb.dataset.pecaId);
+    
+    if (pecasIds.length === 0) {
+        alert('Selecione pelo menos uma sacola para entregar.');
+        return;
+    }
+    
+    window.modoEntrega = 'selecionadas';
+    window.pecasSelecionadasIds = pecasIds;
+    
+    document.getElementById('empacotamentoId').value = empacotamentoId;
+    document.getElementById('codigoEntrega').textContent = codigo + ` (${pecasIds.length} sacola${pecasIds.length > 1 ? 's' : ''})`;
+    document.getElementById('nomeRecebedor').value = '';
+    limparAssinatura();
+    document.getElementById('modalEntrega').classList.remove('hidden');
+}
+
+function selecionarTodasPecas(empacotamentoId, checked) {
+    const checkboxes = document.querySelectorAll(`.peca-checkbox[data-empacotamento-id="${empacotamentoId}"]`);
+    checkboxes.forEach(cb => cb.checked = checked);
+    atualizarSelecaoEntrega(empacotamentoId);
+}
+
+function atualizarSelecaoEntrega(empacotamentoId) {
+    const checkboxes = document.querySelectorAll(`.peca-checkbox[data-empacotamento-id="${empacotamentoId}"]`);
+    const selecionadas = document.querySelectorAll(`.peca-checkbox[data-empacotamento-id="${empacotamentoId}"]:checked`);
+    const total = checkboxes.length;
+    const totalSelecionadas = selecionadas.length;
+    
+    // Atualizar contador
+    const contador = document.getElementById(`contador-selecionadas-${empacotamentoId}`);
+    if (contador) contador.textContent = `${totalSelecionadas} de ${total} selecionadas`;
+    
+    // Atualizar total no botão
+    const totalSpan = document.getElementById(`total-selecionadas-${empacotamentoId}`);
+    if (totalSpan) totalSpan.textContent = totalSelecionadas;
+    
+    // Mostrar/esconder botão de entregar selecionadas
+    const btnSelecionadas = document.getElementById(`btn-entregar-selecionadas-${empacotamentoId}`);
+    if (btnSelecionadas) {
+        if (totalSelecionadas > 0 && totalSelecionadas < total) {
+            btnSelecionadas.classList.remove('hidden');
+        } else {
+            btnSelecionadas.classList.add('hidden');
+        }
+    }
+    
+    // Destacar peças selecionadas
+    checkboxes.forEach(cb => {
+        const card = cb.closest('.peca-entrega-item');
+        if (card) {
+            if (cb.checked) {
+                card.classList.add('border-green-400', 'bg-green-50');
+                card.classList.remove('border-yellow-200');
+            } else {
+                card.classList.remove('border-green-400', 'bg-green-50');
+                card.classList.add('border-yellow-200');
+            }
+        }
+    });
 }
 
 function fecharModalEntrega() {
@@ -981,17 +1111,33 @@ document.getElementById('formEntrega').addEventListener('submit', function(e) {
     
     const empacotamentoId = document.getElementById('empacotamentoId').value;
     
-    fetch('{{ route("motorista.confirmar-entrega") }}', {
+    // Verificar se é entrega selecionada ou todas
+    let url, bodyData;
+    
+    if (window.modoEntrega === 'selecionadas' && window.pecasSelecionadasIds && window.pecasSelecionadasIds.length > 0) {
+        url = '{{ route("entrega.confirmar-entrega-selecionadas") }}';
+        bodyData = {
+            empacotamento_id: empacotamentoId,
+            pecas_ids: window.pecasSelecionadasIds,
+            nome_recebedor: nomeRecebedor,
+            assinatura: imageData
+        };
+    } else {
+        url = '{{ route("motorista.confirmar-entrega") }}';
+        bodyData = {
+            empacotamento_id: empacotamentoId,
+            nome_recebedor: nomeRecebedor,
+            assinatura_recebedor: imageData
+        };
+    }
+    
+    fetch(url, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
         },
-        body: JSON.stringify({
-            empacotamento_id: empacotamentoId,
-            nome_recebedor: nomeRecebedor,
-            assinatura_recebedor: imageData
-        })
+        body: JSON.stringify(bodyData)
     })
     .then(response => response.json())
     .then(data => {
@@ -1000,7 +1146,7 @@ document.getElementById('formEntrega').addEventListener('submit', function(e) {
             fecharModalEntrega();
             location.reload();
         } else {
-            alert('Erro ao confirmar entrega');
+            alert('Erro: ' + (data.message || 'Erro ao confirmar entrega'));
         }
     })
     .catch(error => {

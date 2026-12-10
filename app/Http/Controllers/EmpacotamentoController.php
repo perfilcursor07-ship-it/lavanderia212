@@ -376,12 +376,10 @@ class EmpacotamentoController extends Controller
     {
         $coleta = $empacotamento->coleta;
 
-        // NÃO criar registros na empacotamento_pecas inicialmente
-        // Os registros serão criados apenas quando o usuário preencher quantidades > 0
-        // Apenas inicializar as quantidades empacotadas na coleta_pecas
+        // Inicializar as quantidades empacotadas na coleta_pecas
+        // Inclui tanto peças por quantidade quanto por peso
         foreach ($coleta->pecas as $coletaPeca) {
-            if ($coletaPeca->quantidade > 0) {
-                // Inicializar quantidade_empacotada como 0 (não empacotou nada ainda)
+            if ($coletaPeca->quantidade > 0 || $coletaPeca->peso > 0) {
                 $coletaPeca->update([
                     'quantidade_empacotada' => 0,
                     'peso_empacotado' => 0,
@@ -537,7 +535,10 @@ class EmpacotamentoController extends Controller
             // Verificar se quantidade empacotada está completa
             $empacotamento = $empacotamento->fresh(['coleta.pecas', 'pecasIndividuais']);
             
-            if ($empacotamento->estaEmAberto()) {
+            // Verificar se o usuário quer forçar a finalização mesmo com diferença
+            $forcarFinalizacao = $request->has('forcar_finalizacao');
+            
+            if ($empacotamento->estaEmAberto() && !$forcarFinalizacao) {
                 // Se ainda falta empacotar, manter em "Em empacotamento"
                 $statusEmEmpacotamento = Status::where('nome', 'Em empacotamento')->first();
                 if ($statusEmEmpacotamento) {
@@ -546,13 +547,17 @@ class EmpacotamentoController extends Controller
                 
                 $mensagem = 'Empacotamento atualizado! Atenção: ainda há peças pendentes de empacotamento.';
             } else {
-                // Se tudo foi empacotado, manter "Pronto para motorista"
+                // Se tudo foi empacotado OU forçou finalização, marcar como "Pronto para motorista"
                 $statusProntoMotorista = Status::where('nome', 'Pronto para motorista')->first();
                 if ($statusProntoMotorista) {
                     $empacotamento->update(['status_id' => $statusProntoMotorista->id]);
                 }
                 
-                $mensagem = 'Empacotamento atualizado com sucesso! Todas as peças foram empacotadas.';
+                if ($forcarFinalizacao && $empacotamento->estaEmAberto()) {
+                    $mensagem = 'Empacotamento finalizado com diferença de peças. Pronto para o motorista.';
+                } else {
+                    $mensagem = 'Empacotamento atualizado com sucesso! Todas as peças foram empacotadas.';
+                }
             }
 
             DB::commit();

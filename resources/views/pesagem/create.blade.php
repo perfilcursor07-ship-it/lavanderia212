@@ -80,13 +80,6 @@
                                 <label class="block text-sm font-medium text-gray-700">
                                     Pesagens <span class="text-red-500">*</span>
                                 </label>
-                                <button type="button" onclick="adicionarPesagem()" 
-                                        class="inline-flex items-center px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg transition-colors duration-200">
-                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-                                    </svg>
-                                    Adicionar Pesagem
-                                </button>
                             </div>
 
                             <div id="pesagens-container" class="space-y-3">
@@ -128,6 +121,17 @@
                                                placeholder="Ex: Peças molhadas, danificadas...">
                                     </div>
                                 </div>
+                            </div>
+
+                            <!-- Botão Adicionar Pesagem (abaixo das pesagens) -->
+                            <div class="mt-3">
+                                <button type="button" onclick="adicionarPesagem()" 
+                                        class="w-full inline-flex items-center justify-center px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors duration-200 border-2 border-dashed border-blue-400 hover:border-blue-600">
+                                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                                    </svg>
+                                    Adicionar Pesagem
+                                </button>
                             </div>
 
                             <!-- Totalizador -->

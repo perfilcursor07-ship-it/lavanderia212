@@ -11,9 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('estabelecimentos', function (Blueprint $table) {
-            $table->decimal('preco_peca', 8, 2)->default(0)->after('preco_kg');
-        });
+        if (!Schema::hasColumn('estabelecimentos', 'preco_peca')) {
+            Schema::table('estabelecimentos', function (Blueprint $table) {
+                $table->decimal('preco_peca', 8, 2)->default(0)->after('preco_kg');
+            });
+        }
     }
 
     /**
