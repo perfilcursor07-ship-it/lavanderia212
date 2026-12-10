@@ -278,10 +278,12 @@
                             $isMotorista = $nivelAcesso === 'Motorista';
                             $isPesagem = $nivelAcesso === 'Pesagem';
                             $isEmpacotamento = $nivelAcesso === 'Empacotamento';
+                            // Níveis criados pelo administrador: menu definido só pelas permissões
+                            $isPersonalizado = (bool) (auth()->user()->nivelAcesso->personalizado ?? false);
                         @endphp
 
-                        <!-- Dashboard e Acompanhamento - Apenas Admin e Gestor -->
-                        @if($isAdmin)
+                        <!-- Dashboard e Acompanhamento - Admin, Gestor e níveis personalizados com o módulo -->
+                        @if($isAdmin || ($isPersonalizado && auth()->user()->temPermissao('painel.visualizar')))
                         <div class="mb-4">
                             <h3 class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5 px-2">Principal</h3>
                             <div class="space-y-1">
@@ -323,7 +325,7 @@
                             </h3>
                             <div class="space-y-1">
                                 <!-- Estabelecimentos - Apenas Admin e Gestor -->
-                                @if($isAdmin && auth()->user()->temPermissao('estabelecimentos.visualizar'))
+                                @if(($isAdmin || $isPersonalizado) && auth()->user()->temPermissao('estabelecimentos.visualizar'))
                                 <a href="{{ route('estabelecimentos.index') }}" class="menu-item group flex items-center px-2.5 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all duration-200 {{ request()->routeIs('estabelecimentos.*') ? 'menu-item-active bg-blue-50' : '' }}" title="Estabelecimentos">
                                     <div class="menu-icon-wrapper w-8 h-8 rounded-lg {{ request()->routeIs('estabelecimentos.*') ? '' : 'bg-gray-50 text-gray-600' }} transition-all duration-200">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -337,7 +339,7 @@
                                 @endif
 
                                 <!-- Coletas - Admin, Gestor, Motorista e Pesagem -->
-                                @if(($isAdmin || $isMotorista || $isPesagem) && auth()->user()->temPermissao('coletas.visualizar'))
+                                @if(($isAdmin || $isMotorista || $isPesagem || $isPersonalizado) && auth()->user()->temPermissao('coletas.visualizar'))
                                 <a href="{{ route('coletas.index') }}" class="menu-item group flex items-center px-2.5 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all duration-200 {{ request()->routeIs('coletas.*') ? 'menu-item-active bg-blue-50' : '' }}" title="Coletas">
                                     <div class="menu-icon-wrapper w-8 h-8 rounded-lg {{ request()->routeIs('coletas.*') ? '' : 'bg-gray-50 text-gray-600' }} transition-all duration-200">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -351,7 +353,7 @@
                                 @endif
 
                                 <!-- Pesagem - Admin, Gestor e Pesagem -->
-                                @if(($isAdmin || $isPesagem) && auth()->user()->temPermissao('pesagem.visualizar'))
+                                @if(($isAdmin || $isPesagem || $isPersonalizado) && auth()->user()->temPermissao('pesagem.visualizar'))
                                 <a href="{{ route('pesagem.index') }}" class="menu-item group flex items-center px-2.5 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all duration-200 {{ request()->routeIs('pesagem.*') ? 'menu-item-active bg-blue-50' : '' }}" title="Pesagem">
                                     <div class="menu-icon-wrapper w-8 h-8 rounded-lg {{ request()->routeIs('pesagem.*') ? '' : 'bg-gray-50 text-gray-500' }} transition-all duration-200">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -368,7 +370,7 @@
                                 @endif
 
                                 <!-- Empacotamento - Admin, Gestor e Empacotamento -->
-                                @if(($isAdmin || $isEmpacotamento) && auth()->user()->temPermissao('empacotamento.visualizar'))
+                                @if(($isAdmin || $isEmpacotamento || $isPersonalizado) && auth()->user()->temPermissao('empacotamento.visualizar'))
                                 <a href="{{ route('empacotamento.index') }}" class="menu-item group flex items-center px-2.5 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all duration-200 {{ request()->routeIs('empacotamento.*') ? 'menu-item-active bg-blue-50' : '' }}" title="Empacotamento">
                                     <div class="menu-icon-wrapper w-8 h-8 rounded-lg {{ request()->routeIs('empacotamento.*') ? '' : 'bg-gray-50 text-gray-500' }} transition-all duration-200">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -385,7 +387,7 @@
                                 @endif
 
                                 <!-- Entregas - Admin, Gestor e Motorista -->
-                                @if(($isAdmin || $isMotorista) && auth()->user()->temPermissao('motorista.visualizar'))
+                                @if(($isAdmin || $isMotorista || $isPersonalizado) && auth()->user()->temPermissao('motorista.visualizar'))
                                 <a href="{{ route('motorista.dashboard') }}" class="menu-item group flex items-center px-2.5 py-2 text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all duration-200 {{ request()->routeIs('motorista.*') ? 'menu-item-active bg-blue-50' : '' }}" title="Entregas">
                                     <div class="menu-icon-wrapper w-8 h-8 rounded-lg {{ request()->routeIs('motorista.*') ? '' : 'bg-gray-50 text-gray-500' }} transition-all duration-200">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

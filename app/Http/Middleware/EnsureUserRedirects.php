@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\NivelAcesso;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,6 +20,11 @@ class EnsureUserRedirects
 
         $usuario = auth()->user();
         $nivel = $usuario->nivelAcesso->nome ?? null;
+
+        // Níveis criados pelo administrador: o acesso é definido só pelos módulos marcados
+        if ($usuario->nivelAcesso && $usuario->nivelAcesso->personalizado) {
+            return $this->redirecionarNivelPersonalizado($request, $next, $usuario->nivelAcesso);
+        }
 
         // Administrador e Motorista seguem fluxo padrão
         if (in_array($nivel, ['Administrador', 'Motorista'])) {
@@ -62,6 +68,27 @@ class EnsureUserRedirects
         }
 
         return $next($request);
+    }
+
+    /**
+     * Bloqueia módulos não liberados para um nível personalizado e leva o usuário
+     * para a primeira página que ele pode acessar.
+     */
+    private function redirecionarNivelPersonalizado(Request $request, Closure $next, NivelAcesso $nivel): Response
+    {
+        $modulo = NivelAcesso::moduloDaRota($request->route()?->getName());
+
+        if ($modulo === null || $nivel->temModulo($modulo)) {
+            return $next($request);
+        }
+
+        $rotaInicial = $nivel->rotaInicial();
+
+        if ($rotaInicial === null) {
+            abort(403, 'Seu nível de acesso não tem nenhum módulo liberado. Fale com o administrador.');
+        }
+
+        return redirect()->route($rotaInicial);
     }
 }
 
